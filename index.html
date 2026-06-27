@@ -1,0 +1,3309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="GS Mindmap Classroom Builder - Parse text files offline and generate interactive digital classrooms.">
+    <title>GS Mindmap Classroom Builder (Offline compiler)</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Short+Stack&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-primary: #0b0f19;
+            --bg-secondary: #111827;
+            --bg-tertiary: #1f2937;
+            --accent-blue: #3b82f6;
+            --accent-gold: #f59e0b;
+            --border-color: #374151;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --radius-md: 8px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            line-height: 1.5;
+            padding: 24px;
+        }
+
+        .builder-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 16px;
+            margin-bottom: 24px;
+        }
+
+        header h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 24px;
+            color: var(--accent-gold);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .tool-tabs {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .tab-btn {
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            padding: 10px 20px;
+            font-weight: 600;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            background-color: var(--bg-tertiary);
+        }
+
+        .tab-btn.active {
+            background-color: var(--accent-blue);
+            color: white;
+            border-color: var(--accent-blue);
+        }
+
+        .tab-panel {
+            display: none;
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 24px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+
+        .tab-panel.active {
+            display: block;
+        }
+
+        /* Dropzone / Upload Panel */
+        .upload-dropzone {
+            border: 2px dashed var(--border-color);
+            background-color: var(--bg-primary);
+            border-radius: var(--radius-md);
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            margin-bottom: 20px;
+        }
+
+        .upload-dropzone:hover {
+            border-color: var(--accent-blue);
+        }
+
+        .upload-dropzone i {
+            font-size: 48px;
+            color: var(--accent-blue);
+            margin-bottom: 16px;
+        }
+
+        .upload-dropzone h3 {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+
+        .upload-dropzone p {
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        /* Console Logs Panel */
+        .console-logs-box {
+            background-color: #030712;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
+            height: 250px;
+            overflow-y: auto;
+            color: #10b981;
+            margin-bottom: 20px;
+        }
+
+        .log-entry {
+            margin-bottom: 4px;
+        }
+
+        .log-entry.warn { color: var(--accent-gold); }
+        .log-entry.error { color: #ef4444; }
+
+        /* Action Buttons */
+        .action-button-row {
+            display: flex;
+            gap: 16px;
+        }
+
+        .btn-gold {
+            background-color: var(--accent-gold);
+            color: black;
+            border: none;
+            padding: 12px 28px;
+            font-weight: 700;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+            text-decoration: none;
+        }
+
+        .btn-gold:hover:not(.disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+        }
+
+        .btn-gold.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Mini Preview Stage wrapper */
+        .preview-iframe-wrapper {
+            width: 100%;
+            height: 700px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        #preview-iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="builder-container">
+        <header>
+            <h1><i class="fa-solid fa-screwdriver-wrench"></i> GS Mindmap Classroom Builder</h1>
+            <span>Compile Offline Text Files into Interactive Chalkboard Presentations</span>
+        </header>
+
+        <div class="tool-tabs">
+            <button class="tab-btn active" onclick="switchTab('compiler')">Compiler Console</button>
+            <button class="tab-btn" onclick="switchTab('preview')">Simulator Live Preview</button>
+        </div>
+
+        <!-- compiler panel -->
+        <div class="tab-panel active" id="panel-compiler">
+            <div class="upload-dropzone" id="dropzone">
+                <i class="fa-solid fa-file-arrow-up"></i>
+                <h3>Select or Drop GS Solution Text File</h3>
+                <p>Accepts *.txt files formatted with Q1., Q2. containing Explanations (e.g. D:\text\*_COMPILED_PERFECT.txt)</p>
+                <label for="file-input" class="btn-gold" style="display: inline-flex; cursor: pointer; margin: 16px auto 0 auto; justify-content: center; width: fit-content;">
+                    <i class="fa-solid fa-folder-open"></i> Browse File
+                </label>
+            </div>
+            <!-- Native file input, hidden visually but bound natively by label for="file-input" -->
+            <input type="file" id="file-input" accept=".txt" onchange="handleFileUpload(event)" style="display: none;">
+
+            <div class="console-logs-box" id="console-logs">
+                <div class="log-entry">Waiting for text solution file upload...</div>
+            </div>
+
+            <div class="action-button-row">
+                <button class="btn-gold disabled" id="download-btn" onclick="downloadCompiledHTML()">
+                    <i class="fa-solid fa-download"></i> Compile & Download Standalone Classroom Simulator (.html)
+                </button>
+            </div>
+        </div>
+
+        <!-- preview panel -->
+        <div class="tab-panel" id="panel-preview">
+            <div class="preview-iframe-wrapper">
+                <iframe id="preview-iframe" title="Chalkboard preview console"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core Parsing & Compilation Script -->
+    <script>
+        let parsedQuestionsData = null;
+        let originalFileName = "classroom_simulator.html";
+
+        const REPAIR_MAP = {
+            'alligraphic': 'Calligraphic',
+            'arbonation': 'Carbonation',
+            'bsence': 'Absence',
+            'bsolute': 'Absolute',
+            'bul': 'Abul',
+            'dministrative': 'Administrative',
+            'ecrease': 'Decrease',
+            'gricultural': 'Agricultural',
+            'halcolithic': 'Chalcolithic',
+            'handragupta': 'Chandragupta',
+            'irective': 'Directive',
+            'll': 'All',
+            'oth': 'Both',
+            'otton': 'Cotton',
+            'rticle': 'Article',
+            'utonomy': 'Autonomy',
+            'onsumption': 'Consumption',
+            'n': 'An',
+            'l': 'Al',
+            'mir': 'Amir'
+        };
+
+        function switchTab(tab) {
+            document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
+            document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+
+            if (tab === "compiler") {
+                document.querySelector('[onclick="switchTab(\'compiler\')"]').classList.add("active");
+                document.getElementById("panel-compiler").classList.add("active");
+            } else {
+                document.querySelector('[onclick="switchTab(\'preview\')"]').classList.add("active");
+                document.getElementById("panel-preview").classList.add("active");
+                loadPreviewFrame();
+            }
+        }
+
+        function triggerFileInput() {
+            document.getElementById("file-input").click();
+        }
+
+        // Setup dropzone listeners
+        const dropzone = document.getElementById("dropzone");
+        dropzone.addEventListener("dragover", e => {
+            e.preventDefault();
+            dropzone.style.borderColor = "#3b82f6";
+        });
+        dropzone.addEventListener("dragleave", () => {
+            dropzone.style.borderColor = "var(--border-color)";
+        });
+        dropzone.addEventListener("drop", e => {
+            e.preventDefault();
+            dropzone.style.borderColor = "var(--border-color)";
+            if (e.dataTransfer.files.length > 0) {
+                document.getElementById("file-input").files = e.dataTransfer.files;
+                handleFileUpload({ target: { files: e.dataTransfer.files } });
+            }
+        });
+
+        function log(message, type = "info") {
+            const box = document.getElementById("console-logs");
+            const entry = document.createElement("div");
+            entry.className = `log-entry ${type}`;
+            
+            const now = new Date().toLocaleTimeString();
+            entry.innerHTML = `<strong>[${now}]</strong> ${message}`;
+            box.appendChild(entry);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // Repair OCR truncations in options text
+        function repairOption(opt) {
+            const trimmed = opt.trim();
+            const words = trimmed.split(/\s+/);
+            if (words.length === 0 || !words[0]) return trimmed;
+            
+            const firstWord = words[0];
+            if (firstWord in REPAIR_MAP) {
+                words[0] = REPAIR_MAP[firstWord];
+                return words.join(" ");
+            }
+            return trimmed;
+        }
+
+        // Client-side parser doing logic solver job
+        function parseTextToQuestions(text) {
+            log("Splitting question solution blocks...");
+            
+            const lines = text.split('\n');
+            const questions = [];
+            let currentQ = null;
+            let state = 'text';
+            
+            for (let line of lines) {
+                const lineStr = line.trim();
+                
+                // Match Q1., Q2.
+                const qStartMatch = lineStr.match(/^(Q\d+)\.\s*(.*)/i);
+                if (qStartMatch) {
+                    if (currentQ) {
+                        questions.push(currentQ);
+                    }
+                    currentQ = {
+                        id: qStartMatch[1].toUpperCase(),
+                        question: qStartMatch[2],
+                        options: [],
+                        explanationLines: []
+                    };
+                    state = 'question_text';
+                    continue;
+                }
+                
+                if (!currentQ) continue;
+                
+                // Match options trigger emoji
+                if (lineStr === "\uD83D\uDE02") {
+                    state = 'options';
+                    continue;
+                }
+                
+                // Match explanation trigger
+                if (lineStr.startsWith('Ex:') || lineStr.startsWith('Explanation:')) {
+                    state = 'explanation';
+                    currentQ.explanationLines.push(lineStr);
+                    continue;
+                }
+                
+                // Fallback option transition if no emoji is present
+                // Matches (a), (b), (c), (d), a), b), c), d), A., B., C., D.
+                const optionMatch = lineStr.match(/^[\(\[]?([a-d])[\)\]\.\s]\s*(.*)/i);
+                if (optionMatch && state === 'question_text') {
+                    state = 'options';
+                }
+                
+                if (state === 'question_text') {
+                    if (lineStr) {
+                        currentQ.question += '\n' + line;
+                    }
+                } else if (state === 'options') {
+                    if (lineStr) {
+                        currentQ.options.push(lineStr);
+                    }
+                } else if (state === 'explanation') {
+                    // filter footers
+                    if (lineStr.includes("GS Test") && lineStr.includes("NCERT")) {
+                        continue;
+                    }
+                    currentQ.explanationLines.push(line);
+                }
+            }
+            
+            if (currentQ) {
+                questions.push(currentQ);
+            }
+            
+            log(`Found ${questions.length} question modules in text.`);
+            
+            // Post process cleaning and correctness resolution
+            const resolvedList = [];
+            
+            questions.forEach((q, qIdx) => {
+                q.question = q.question.trim();
+                
+                // Resolve correct index and repair options
+                let correctIndex = -1;
+                
+                q.options = q.options.map((opt, oIdx) => {
+                    let cleanedOpt = opt.trim();
+                    if (cleanedOpt.includes("\u2705")) {
+                        correctIndex = oIdx;
+                        // Strip the checkmark
+                        cleanedOpt = cleanedOpt.replace("\u2705", "").trim();
+                        // Clean Vajiram test series labels
+                        cleanedOpt = cleanedOpt.replace(/Vajiram\s*&\s*R\s*avi.*/i, "").trim();
+                    }
+                    return repairOption(cleanedOpt);
+                });
+                
+                let rawExplanation = q.explanationLines.join("\n").trim();
+                if (rawExplanation.startsWith("Ex:")) {
+                    rawExplanation = rawExplanation.substring(3).trim();
+                } else if (rawExplanation.startsWith("Explanation:")) {
+                    rawExplanation = rawExplanation.substring(12).trim();
+                }
+                
+                // Clean unicode footers
+                rawExplanation = rawExplanation.replace(/GS Test\s*-\s*\d+\s*-\s*NCERT.*/gi, "");
+                rawExplanation = rawExplanation.replace(/GS Test\s*–\s*\d+\s*–\s*NCERT.*/gi, "");
+                rawExplanation = rawExplanation.replace(/Vajiram\s*&\s*R\s*avi\s*P\s*relims.*/gi, "");
+                
+                // If correct index not resolved via checkmark, run text matches
+                if (correctIndex === -1) {
+                    const expLower = rawExplanation.toLowerCase();
+                    const optionLetters = ['a', 'b', 'c', 'd'];
+                    
+                    // Check direct option declarations
+                    for (let o = 0; o < 4; o++) {
+                        const l = optionLetters[o];
+                        const patterns = [
+                            new RegExp(`\\boption \\(${l}\\) is correct\\b`),
+                            new RegExp(`\\boption ${l} is correct\\b`),
+                            new RegExp(`\\boption \\(${l}\\) is the correct\\b`),
+                            new RegExp(`\\boption ${l} is the correct\\b`),
+                            new RegExp(`\\bcorrect answer is \\(${l}\\)\\b`),
+                            new RegExp(`\\bcorrect answer is ${l}\\b`),
+                            new RegExp(`\\bcorrect option is \\(${l}\\)\\b`),
+                            new RegExp(`\\bcorrect option is ${l}\\b`),
+                            new RegExp(`\\boption \\(${l}\\) is the right\\b`),
+                            new RegExp(`\\boption ${l} is the right\\b`)
+                        ];
+                        
+                        let matched = false;
+                        for (let pattern of patterns) {
+                            if (pattern.test(expLower)) {
+                                correctIndex = o;
+                                matched = true;
+                                break;
+                            }
+                        }
+                        if (matched) break;
+                    }
+                    
+                    // Fallback pair check
+                    if (correctIndex === -1) {
+                        q.options.forEach((opt, oIdx) => {
+                            const optLower = opt.toLowerCase();
+                            if (optLower.includes("pair")) {
+                                const numbers = [
+                                    { w: "one", v: 1 },
+                                    { w: "two", v: 2 },
+                                    { w: "three", v: 3 },
+                                    { w: "four", v: 4 }
+                                ];
+                                numbers.forEach(num => {
+                                    if (optLower.includes(num.w)) {
+                                        if (expLower.includes(`only ${num.w} of the pairs`) || 
+                                            expLower.includes(`only ${num.w} pairs`) || 
+                                            expLower.includes(`only ${num.v} of the pairs`) || 
+                                            expLower.includes(`only ${num.v} pairs`)) {
+                                            correctIndex = oIdx;
+                                        }
+                                    }
+                                });
+                            }
+                        });
+                    }
+                }
+                
+                // Fallback to 0 if not resolved
+                if (correctIndex === -1) {
+                    log(`Warning: Correct option for ${q.id} not resolved. Defaulting to Option A.`, "warn");
+                    correctIndex = 0;
+                }
+                
+                // Split categories
+                const numVal = parseInt(q.id.replace('Q', '')) || 0;
+                let category = "History & Culture";
+                if (numVal <= 25) category = "Polity & Constitution";
+                else if (numVal <= 48) category = "Geography & Environment";
+                else if (numVal <= 75) category = "Economy & Development";
+                
+                // Dynamic Title extraction
+                let title = `Lecture ${numVal}: ` + q.question.substring(0, 35) + "...";
+                let central = q.id;
+                
+                const qTextLower = q.question.toLowerCase();
+                if (qTextLower.includes("freedom")) { title = "Definition of Freedom"; central = "Freedom"; }
+                else if (qTextLower.includes("constituent assembly")) { title = "Constituent Assembly of India"; central = "Assembly"; }
+                else if (qTextLower.includes("right to property")) { title = "Right to Property Abolition"; central = "Property Right"; }
+                else if (qTextLower.includes("borrowed") || qTextLower.includes("source")) { title = "Sources of the Constitution"; central = "Sources"; }
+                else if (qTextLower.includes("article 32") || qTextLower.includes("remedies")) { title = "Right to Constitutional Remedies"; central = "Article 32"; }
+                else if (qTextLower.includes("federalism")) { title = "Features of Indian Federalism"; central = "Federalism"; }
+                else if (qTextLower.includes("73rd") || qTextLower.includes("panchayati")) { title = "73rd Amendment Act"; central = "Panchayati Raj"; }
+                else if (qTextLower.includes("insolation") || qTextLower.includes("solar")) { title = "Insolation & Solar Radiation"; central = "Insolation"; }
+                else if (qTextLower.includes("gdp") || qTextLower.includes("domestic product")) { title = "Gross Domestic Product (GDP)"; central = "GDP"; }
+                
+                // Split explanation into logical nodes sequentially (prevent repetition)
+                const sentences = rawExplanation.split(/\. (?=[A-Z0-9\"\'“])/).map(s => s.trim()).filter(s => s.length > 5);
+                if (sentences.length === 0) sentences.push(rawExplanation);
+                
+                const branches = [];
+                const totalS = sentences.length;
+                
+                if (totalS >= 4) {
+                    const chunkSize = Math.max(1, Math.floor(totalS / 4));
+                    const labels = ["Core Definition", "Key Analysis", "Detailed Insight", "Additional Facts"];
+                    for (let i = 0; i < 4; i++) {
+                        const chunk = (i === 3) ? sentences.slice(i * chunkSize) : sentences.slice(i * chunkSize, (i + 1) * chunkSize);
+                        let summary = chunk[0] + ".";
+                        let detail = chunk.join(". ") + ".";
+                        
+                        branches.push({
+                            label: labels[i],
+                            title: summary.substring(0, 45) + "...",
+                            text: summary,
+                            detail: detail
+                        });
+                    }
+                } else if (totalS >= 3) {
+                    const labels = ["Core Concept", "Key Analysis", "Detailed Insight"];
+                    const chunks = [ [sentences[0]], [sentences[1]], sentences.slice(2) ];
+                    for (let i = 0; i < 3; i++) {
+                        let summary = chunks[i][0] + ".";
+                        let detail = chunks[i].join(". ") + ".";
+                        branches.push({
+                            label: labels[i],
+                            title: summary.substring(0, 45) + "...",
+                            text: summary,
+                            detail: detail
+                        });
+                    }
+                } else {
+                    let summary = sentences[0] + ".";
+                    branches.push({
+                        label: "Core Concept",
+                        title: summary.substring(0, 45) + "...",
+                        text: summary,
+                        detail: rawExplanation
+                    });
+                    if (totalS > 1) {
+                        let summary2 = sentences[1] + ".";
+                        branches.push({
+                            label: "Key Details",
+                            title: summary2.substring(0, 45) + "...",
+                            text: summary2,
+                            detail: sentences.slice(1).join(". ") + "."
+                        });
+                    }
+                }
+                
+                // Build teacher lecture voice script
+                const scriptParts = [];
+                scriptParts.push(`Hello class! Today we are studying the mindmap on the board for ${title}. Look at the center of the board, our core subject is ${central}.`);
+                scriptParts.push(`Let's check our first branch, the ${branches[0].label}. We learn that: ${branches[0].text}`);
+                if (branches[0].detail.length > 30) {
+                    scriptParts.push(`To explain this logically, ${branches[0].detail}`);
+                }
+                if (branches.length > 1) {
+                    scriptParts.push(`Now, let's move to the second branch, the ${branches[1].label}. The core point here is: ${branches[1].text}`);
+                    if (branches[1].detail.length > 30) {
+                        scriptParts.push(`If we look at the connections, this means that ${branches[1].detail}`);
+                    }
+                }
+                if (branches.length > 2) {
+                    scriptParts.push(`Next, let's explore the ${branches[2].label} branch on the right. Here is what you need to note: ${branches[2].text}`);
+                    if (branches[2].detail.length > 30) {
+                        scriptParts.push(`In simple terms, ${branches[2].detail}`);
+                    }
+                }
+                if (branches.length > 3) {
+                    scriptParts.push(`Finally, let's look at the ${branches[3].label} node. This is a very useful fact to remember: ${branches[3].text}`);
+                    if (branches[3].detail.length > 30) {
+                        scriptParts.push(`Remember, ${branches[3].detail}`);
+                    }
+                }
+                scriptParts.push(`And that completes our logical breakdown of ${central}. Review the connections on the board and write down your thoughts in your study notebook!`);
+                
+                resolvedList.push({
+                    id: q.id,
+                    category: category,
+                    title: title,
+                    central: central,
+                    question_text: q.question,
+                    options: q.options,
+                    correct_index: correctIndex,
+                    branches: branches,
+                    teacher_script: scriptParts.join(" "),
+                    raw_explanation: rawExplanation
+                });
+            });
+            
+            log("Compilation and branching completed successfully!");
+            return resolvedList;
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            originalFileName = file.name.replace(".txt", "_classroom.html");
+            log(`File uploaded: ${file.name} (${file.size} bytes)`);
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                try {
+                    parsedQuestionsData = parseTextToQuestions(text);
+                    
+                    // Enable download btn
+                    const downloadBtn = document.getElementById("download-btn");
+                    downloadBtn.classList.remove("disabled");
+                    
+                    log(`Ready to compile! ${parsedQuestionsData.length} lessons fully structured.`);
+                } catch (err) {
+                    log(`Parsing Error: ${err.message}`, "error");
+                    console.error(err);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Compile clean HTML containing stylesheet, script, and parsed mindmaps
+        function buildFullHTML() {
+            if (!parsedQuestionsData) return "";
+            
+            // Extract CSS and JS scripts currently in this sandbox
+            const css = document.getElementById("css-template").textContent;
+            const appJs = document.getElementById("js-template").textContent;
+            const dataJson = JSON.stringify(parsedQuestionsData, null, 2);
+
+            return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="GS Test Interactive Mindmap Classroom - Study NCERT Polity, Geography, Economics, and History with a digital teacher and logical mindmaps.">
+    <title>GS Mindmap Classroom</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Short+Stack&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+    ${css}
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Navigation Bar / Dashboard Stats -->
+        <header class="app-header">
+            <div class="logo-area">
+                <i class="fa-solid fa-chalkboard-user logo-icon"></i>
+                <div class="logo-text">
+                    <h1>GS Mindmap Classroom</h1>
+                    <span class="logo-sub">NCERT Lecture Series (Polity, Geography, Economics, History)</span>
+                </div>
+            </div>
+            
+            <div class="header-stats">
+                <div class="stat-card" id="stat-progress">
+                    <span class="stat-label">Syllabus Progress</span>
+                    <div class="stat-progress-bar-container">
+                        <div class="stat-progress-bar" id="header-progress-bar" style="width: 0%;"></div>
+                    </div>
+                    <span class="stat-value" id="header-progress-text">0 / 98 Lectures</span>
+                </div>
+                
+                <div class="stat-card" id="stat-score">
+                    <span class="stat-label">Quiz Performance</span>
+                    <span class="stat-value text-accent" id="header-score-text">0%</span>
+                </div>
+                
+                <div class="stat-card" id="stat-timer">
+                    <span class="stat-label">Study Time</span>
+                    <span class="stat-value" id="header-timer-text">00:00:00</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Body Layout -->
+        <main class="app-main">
+            <!-- Left Sidebar: Lecture Syllabus Navigation -->
+            <aside class="sidebar-aside" id="sidebar-container">
+                <div class="sidebar-search">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                    <input type="text" id="search-input" placeholder="Search topics or keywords...">
+                </div>
+
+                <div class="sidebar-filters">
+                    <button class="filter-btn active" id="filter-all" data-filter="all">Syllabus</button>
+                    <button class="filter-btn" id="filter-unvisited" data-filter="unvisited">Unstudied</button>
+                    <button class="filter-btn" id="filter-incorrect" data-filter="incorrect">Failed Quiz</button>
+                    <button class="filter-btn" id="filter-bookmarked" data-filter="bookmarked">Bookmarks</button>
+                </div>
+
+                <div class="question-list-scroll">
+                    <ul class="question-list" id="question-list-ul">
+                        <li class="loading-item">Loading lecture syllabus...</li>
+                    </ul>
+                </div>
+            </aside>
+
+            <!-- Center Content: Classroom Interactive Simulator -->
+            <section class="player-section">
+                <!-- Classroom Background Frame -->
+                <div class="classroom-stage">
+                    
+                    <!-- Left Side: Teacher avatar standing next to chalkboard -->
+                    <div class="classroom-teacher-podium">
+                        <div class="podium-teacher-avatar" id="teacher-avatar">👨\u200d🏫</div>
+                        <div class="podium-teacher-bubble" id="teacher-bubble">
+                            Welcome students! Today, we are going to learn using logic maps. Please click on a topic in the syllabus to begin the class!
+                        </div>
+                    </div>
+
+                    <!-- Center: Chalkboard Projection Screen -->
+                    <div class="chalkboard-frame">
+                        <div class="chalkboard-surface" id="video-canvas">
+                            
+                            <!-- Confetti Canvas Layer -->
+                            <canvas id="confetti-canvas" style="position: absolute; inset: 0; pointer-events: none; z-index: 10;"></canvas>
+                            
+                            <!-- SVG Connector Lines Layer -->
+                            <svg id="mindmap-svg" class="mindmap-connections-layer">
+                                <!-- Paths are drawn dynamically by JS -->
+                            </svg>
+
+                            <!-- Watermarks -->
+                            <div class="chalkboard-watermark">
+                                <span>GS CLASSROOM SIMULATOR</span>
+                                <span class="lecture-mode-badge"><i class="fa-solid fa-chalkboard dot-live"></i> Interactive Mindmap</span>
+                            </div>
+
+                            <!-- MINDMAP BOARD INTERFACE -->
+                            <div class="mindmap-board-wrapper" id="mindmap-board">
+                                <!-- Central Subject Node -->
+                                <div class="mindmap-node central-node" id="node-central">
+                                    <div class="node-badge">CORE TOPIC</div>
+                                    <h2 class="node-title" id="mindmap-core-title">Syllabus Topic</h2>
+                                </div>
+
+                                <!-- Four Surrounding Branch Nodes -->
+                                <div class="mindmap-node branch-node" id="node-b1" style="display: none;">
+                                    <div class="node-badge badge-b1">1. DEFINITION</div>
+                                    <h3 class="node-title" id="node-b1-title">Branch 1</h3>
+                                    <p class="node-desc" id="node-b1-desc">Details...</p>
+                                </div>
+
+                                <div class="mindmap-node branch-node" id="node-b2" style="display: none;">
+                                    <div class="node-badge badge-b2">2. KEY FACTS</div>
+                                    <h3 class="node-title" id="node-b2-title">Branch 2</h3>
+                                    <p class="node-desc" id="node-b2-desc">Details...</p>
+                                </div>
+
+                                <div class="mindmap-node branch-node" id="node-b3" style="display: none;">
+                                    <div class="node-badge badge-b3">3. DETAILED INSIGHT</div>
+                                    <h3 class="node-title" id="node-b3-title">Branch 3</h3>
+                                    <p class="node-desc" id="node-b3-desc">Details...</p>
+                                </div>
+
+                                <div class="mindmap-node branch-node" id="node-b4" style="display: none;">
+                                    <div class="node-badge badge-b4">4. CONTEXT NOTE</div>
+                                    <h3 class="node-title" id="node-b4-title">Branch 4</h3>
+                                    <p class="node-desc" id="node-b4-desc">Details...</p>
+                                </div>
+
+                                <!-- Blackboard Controls (e.g. Pop Quiz / Notes) -->
+                                <div class="chalkboard-footer-controls">
+                                    <button class="classroom-action-btn" id="pop-quiz-btn" style="display: none;">
+                                        <i class="fa-solid fa-circle-question"></i> Take Pop Quiz
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- POP QUIZ OVERLAY INTERFACE (slides down) -->
+                            <div class="quiz-overlay-panel" id="quiz-overlay" style="display: none;">
+                                <div class="quiz-panel-header">
+                                    <i class="fa-solid fa-circle-question quiz-header-icon"></i>
+                                    <h2>Pop Quiz Checkpoint</h2>
+                                    <button class="quiz-close-btn" id="quiz-close-btn" title="Back to Mindmap">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+                                <div class="quiz-panel-body">
+                                    <h3 class="quiz-question-text" id="quiz-question-text">Question text here...</h3>
+                                    
+                                    <div class="quiz-statements-box" id="quiz-statements" style="display: none;">
+                                        <!-- Populated dynamically -->
+                                    </div>
+
+                                    <div class="quiz-options-grid" id="quiz-options-grid">
+                                        <!-- Loaded Dynamically -->
+                                    </div>
+
+                                    <!-- Explanation shown in Quiz Mode after solving -->
+                                    <div class="quiz-explanation-box" id="quiz-explanation-box" style="display: none;">
+                                        <h4 class="explanation-title"><i class="fa-solid fa-chalkboard-user"></i> Blackboard Explanation</h4>
+                                        <p id="quiz-explanation-text">Explanation details...</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Floating Canvas Soundwave Visualizer Overlay (bottom of chalkboard) -->
+                            <div class="visualizer-container" id="visualizer-wrapper">
+                                <canvas id="soundwave-canvas"></canvas>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Study Notes / Clipboard Panel -->
+                <div class="student-notes-card" id="student-notes-card" style="display: none;">
+                    <div class="notes-header">
+                        <i class="fa-solid fa-pen-to-square notes-icon"></i>
+                        <h3>My Classroom Study Notebook</h3>
+                    </div>
+                    <textarea id="student-notes-textarea" placeholder="Summarize what you've learned in class today... These notes are saved locally for this lecture!"></textarea>
+                </div>
+
+                <!-- Lecture Video-Style Controller Panel -->
+                <div class="player-controls-panel">
+                    <!-- Playback Progress Slider -->
+                    <div class="progress-bar-wrapper">
+                        <span class="time-stamp" id="current-speech-time">0:00</span>
+                        <div class="progress-slider-container" id="progress-slider-track">
+                            <div class="progress-slider-fill" id="progress-slider-fill" style="width: 0%;"></div>
+                            <div class="progress-slider-handle" id="progress-slider-handle" style="left: 0%;"></div>
+                        </div>
+                        <span class="time-stamp" id="total-speech-time">0:00</span>
+                    </div>
+
+                    <!-- Button Control Dashboard -->
+                    <div class="controls-dashboard">
+                        <!-- Left: Speed & Voice Controls -->
+                        <div class="controls-left">
+                            <div class="dropdown-control speed-control">
+                                <label for="speed-select"><i class="fa-solid fa-gauge-high"></i></label>
+                                <select id="speed-select" title="Narration Speed">
+                                    <option value="1.0" selected>1.0x</option>
+                                    <option value="1.25">1.25x</option>
+                                    <option value="1.5">1.5x</option>
+                                    <option value="1.75">1.75x</option>
+                                    <option value="2.0">2.0x</option>
+                                </select>
+                            </div>
+                            
+                            <div class="dropdown-control voice-control">
+                                <label for="voice-select"><i class="fa-solid fa-microphone"></i></label>
+                                <select id="voice-select" title="Voice Selection">
+                                    <option value="">Loading system voices...</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Center: Playback Buttons -->
+                        <div class="controls-center">
+                            <button class="player-btn btn-sec" id="prev-btn" title="Previous Topic">
+                                <i class="fa-solid fa-backward-step"></i>
+                            </button>
+                            
+                            <button class="player-btn btn-main" id="play-btn" title="Play Lecture">
+                                <i class="fa-solid fa-play"></i>
+                            </button>
+                            
+                            <button class="player-btn btn-sec" id="next-btn" title="Next Topic">
+                                <i class="fa-solid fa-forward-step"></i>
+                            </button>
+                        </div>
+
+                        <!-- Right: Volume, Autoplay & Settings -->
+                        <div class="controls-right">
+                            <div class="volume-control-wrapper">
+                                <button class="player-btn btn-icon" id="mute-btn" title="Mute/Unmute">
+                                    <i class="fa-solid fa-volume-high"></i>
+                                </button>
+                                <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.8" title="Volume">
+                            </div>
+
+                            <div class="toggle-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="autoplay-toggle" checked>
+                                    <span class="slider round"></span>
+                                </label>
+                                <span class="toggle-label">Auto-Play</span>
+                            </div>
+                            
+                            <button class="bookmark-btn" id="bookmark-toggle-btn" title="Bookmark Topic">
+                                <i class="fa-regular fa-bookmark"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Core App Scripts -->
+    <script>
+    window.mindmapData = ${dataJson};
+    <\/script>
+    
+    <script>
+    // Global Error Handler for user diagnostics
+    window.onerror = function(msg, url, line, col, error) {{
+        const errDiv = document.createElement('div');
+        errDiv.style.position = 'fixed';
+        errDiv.style.top = '0';
+        errDiv.style.left = '0';
+        errDiv.style.width = '100%';
+        errDiv.style.background = 'rgba(239, 68, 68, 0.95)';
+        errDiv.style.color = 'white';
+        errDiv.style.padding = '12px';
+        errDiv.style.zIndex = '999999';
+        errDiv.style.fontFamily = 'monospace';
+        errDiv.style.fontSize = '12px';
+        errDiv.style.borderBottom = '2px solid #b91c1c';
+        errDiv.innerHTML = '<strong>Classroom Loading Diagnostic:</strong> ' + msg + ' on line ' + line + ' col ' + col + ' <br><small>' + (error ? error.stack : '') + '</small>';
+        document.body.appendChild(errDiv);
+        return false;
+    }};
+    
+    ${appJs}
+    <\/script>
+</body>
+</html>`;
+        }
+
+        function downloadCompiledHTML() {
+            if (!parsedQuestionsData) return;
+            log("Compiling and packing final single-page HTML simulator...");
+            const htmlContent = buildFullHTML();
+            
+            const blob = new Blob([htmlContent], { type: "text/html" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = originalFileName;
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            log(`Success! File downloaded as: ${originalFileName}`);
+        }
+
+        function loadPreviewFrame() {
+            const frame = document.getElementById("preview-iframe");
+            if (!parsedQuestionsData) {
+                frame.srcdoc = `
+                    <div style="background-color:#0b0f19; color:#9ca3af; font-family:sans-serif; height:100%; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:12px;">
+                        <i class="fa-solid fa-face-smile" style="font-size:40px;"></i>
+                        <span>No dataset compiled yet. Please upload a .txt file on the Compiler tab!</span>
+                    </div>`;
+                return;
+            }
+            
+            log("Populating preview sandbox environment...");
+            const previewHTML = buildFullHTML();
+            frame.srcdoc = previewHTML;
+        }
+    </script>
+
+    <!-- Source Templates for CSS & JS Logic compilation (loaded by compiler on client-side) -->
+    <script type="text/plain" id="css-template">
+    /* Reset and base styling */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    /* Color Palette */
+    --bg-primary: #0b0f19;
+    --bg-secondary: #131b2e;
+    --bg-tertiary: #1a253f;
+    --text-main: #f3f4f6;
+    --text-muted: #9ca3af;
+    
+    --accent-blue: #3b82f6;
+    --accent-blue-hover: #60a5fa;
+    --accent-blue-glow: rgba(59, 130, 246, 0.25);
+    
+    --accent-green: #10b981;
+    --accent-green-glow: rgba(16, 185, 129, 0.3);
+    
+    --accent-red: #ef4444;
+    --accent-red-glow: rgba(239, 68, 68, 0.3);
+    
+    --accent-gold: #f59e0b;
+    
+    /* Borders & Rounding */
+    --border-color: #263554;
+    --radius-sm: 6px;
+    --radius-md: 12px;
+    --radius-lg: 20px;
+    --radius-full: 9999px;
+    
+    /* Layout heights */
+    --header-height: 80px;
+    --controls-height: 120px;
+}
+
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg-primary);
+    color: var(--text-main);
+    overflow: hidden;
+    height: 100vh;
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .logo-text h1 {
+    font-family: 'Outfit', sans-serif;
+}
+
+/* App Container */
+.app-container {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100%;
+}
+
+/* Header Component */
+.app-header {
+    height: var(--header-height);
+    background-color: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 2rem;
+    z-index: 10;
+}
+
+.logo-area {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.logo-icon {
+    font-size: 28px;
+    color: var(--accent-blue);
+    filter: drop-shadow(0 0 8px var(--accent-blue-glow));
+}
+
+.logo-text h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-main);
+    letter-spacing: -0.5px;
+}
+
+.logo-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.header-stats {
+    display: flex;
+    gap: 24px;
+}
+
+.stat-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background-color: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    padding: 8px 16px;
+    border-radius: var(--radius-md);
+    min-width: 130px;
+    height: 50px;
+}
+
+.stat-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+
+.stat-value {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.text-accent {
+    color: var(--accent-green) !important;
+}
+
+/* Progress bar inside card */
+.stat-progress-bar-container {
+    width: 100%;
+    height: 4px;
+    background-color: var(--border-color);
+    border-radius: var(--radius-full);
+    margin-top: 4px;
+    overflow: hidden;
+}
+
+.stat-progress-bar {
+    height: 100%;
+    background-color: var(--accent-blue);
+    border-radius: var(--radius-full);
+    transition: width 0.3s ease;
+}
+
+/* App Main Layout */
+.app-main {
+    display: flex;
+    flex: 1;
+    height: calc(100vh - var(--header-height));
+    overflow: hidden;
+}
+
+/* Left Sidebar - Question List */
+.sidebar-aside {
+    width: 320px;
+    background-color: var(--bg-secondary);
+    border-right: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.sidebar-search {
+    position: relative;
+    padding: 16px;
+}
+
+.search-icon {
+    position: absolute;
+    left: 28px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+}
+
+.sidebar-search input {
+    width: 100%;
+    padding: 12px 16px 12px 38px;
+    background-color: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-main);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.sidebar-search input:focus {
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 0 3px var(--accent-blue-glow);
+}
+
+.sidebar-filters {
+    display: flex;
+    padding: 0 16px 12px 16px;
+    gap: 8px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.filter-btn {
+    flex: 1;
+    background: none;
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.filter-btn:hover {
+    color: var(--text-main);
+    background-color: var(--bg-tertiary);
+}
+
+.filter-btn.active {
+    background-color: var(--accent-blue);
+    border-color: var(--accent-blue);
+    color: var(--text-main);
+}
+
+.question-list-scroll {
+    flex: 1;
+    overflow-y: auto;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+    border-radius: var(--radius-full);
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+}
+
+.question-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+}
+
+.question-item {
+    padding: 14px 16px;
+    border-bottom: 1px solid rgba(38, 53, 84, 0.3);
+    cursor: pointer;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    transition: background-color 0.2s;
+}
+
+.question-item:hover {
+    background-color: rgba(59, 130, 246, 0.05);
+}
+
+.question-item.active {
+    background-color: rgba(59, 130, 246, 0.12);
+    border-left: 3px solid var(--accent-blue);
+}
+
+.loading-item {
+    padding: 30px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+.question-status-icon {
+    font-size: 14px;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+.status-unvisited {
+    color: var(--text-muted);
+}
+
+.status-correct {
+    color: var(--accent-green);
+    filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.5));
+}
+
+.status-incorrect {
+    color: var(--accent-red);
+    filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.5));
+}
+
+.question-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.question-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.question-id-badge {
+    background-color: var(--bg-tertiary);
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.question-bookmark-icon {
+    color: var(--accent-gold);
+    margin-left: auto;
+}
+
+.question-title-text {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--text-main);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* Center Section - Player and Controls */
+.player-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg-primary);
+    padding: 20px;
+    gap: 16px;
+    overflow: hidden;
+}
+
+.video-screen-wrapper {
+    flex: 1;
+    position: relative;
+    background-color: #05070c;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-color);
+    overflow: hidden;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+}
+
+/* Glassmorphic Canvas Screen */
+.video-canvas-screen {
+    position: absolute;
+    inset: 0;
+    padding: 30px 40px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    background: radial-gradient(circle at top left, rgba(26, 37, 63, 0.6) 0%, rgba(11, 15, 25, 0.95) 100%);
+    z-index: 1;
+    scroll-behavior: smooth;
+}
+
+.video-watermark {
+    position: absolute;
+    top: 20px;
+    right: 30px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.2);
+    letter-spacing: 1px;
+    pointer-events: none;
+    z-index: 5;
+}
+
+.watermark-live {
+    background-color: rgba(239, 68, 68, 0.15);
+    color: var(--accent-red);
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    font-size: 9px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.dot-live {
+    font-size: 6px;
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 0.3; }
+    50% { opacity: 1; }
+    100% { opacity: 0.3; }
+}
+
+/* Classroom & Chalkboard Simulator Styles */
+
+.classroom-stage {
+    flex: 1;
+    display: flex;
+    gap: 20px;
+    position: relative;
+    background: radial-gradient(circle at center, #1b263b 0%, #0d1321 100%);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-color);
+    padding: 20px;
+    overflow: hidden;
+    box-shadow: inset 0 0 100px rgba(0,0,0,0.8);
+}
+
+/* Left Teacher Lectern Panel */
+.classroom-teacher-podium {
+    width: 200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 16px;
+    flex-shrink: 0;
+    z-index: 5;
+    padding-bottom: 20px;
+}
+
+.podium-teacher-avatar {
+    font-size: 70px;
+    width: 90px;
+    height: 90px;
+    background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+    border: 3px solid var(--accent-blue);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5), 0 0 15px var(--accent-blue-glow);
+    user-select: none;
+    animation: teacherFloat 4s ease-in-out infinite;
+    transition: transform 0.2s;
+}
+
+@keyframes teacherFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+}
+
+.podium-teacher-bubble {
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #e5e7eb;
+    position: relative;
+    max-height: 240px;
+    overflow-y: auto;
+    font-style: italic;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    text-align: center;
+}
+
+.podium-teacher-bubble::after {
+    content: '';
+    position: absolute;
+    bottom: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-width: 10px 10px 0;
+    border-style: solid;
+    border-color: var(--bg-secondary) transparent;
+    display: block;
+    width: 0;
+}
+
+/* Center Chalkboard Frame & Screen */
+.chalkboard-frame {
+    flex: 1;
+    background-color: #2b1d0c; /* Wooden Frame color */
+    padding: 12px;
+    border-radius: var(--radius-md);
+    box-shadow: 0 15px 35px rgba(0,0,0,0.6), inset 0 2px 10px rgba(255,255,255,0.2);
+    border: 1px solid #1a1005;
+    display: flex;
+}
+
+.chalkboard-surface {
+    flex: 1;
+    background-color: #12221b; /* Chalkboard Green */
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.9);
+    border: 2px solid #0a1410;
+}
+
+.chalkboard-watermark {
+    position: absolute;
+    top: 15px;
+    right: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 9px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.15);
+    letter-spacing: 1px;
+    pointer-events: none;
+    z-index: 5;
+}
+
+.lecture-mode-badge {
+    background-color: rgba(255, 255, 255, 0.05);
+    color: rgba(255,255,255,0.5);
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    font-size: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.dot-live {
+    font-size: 6px;
+    animation: pulse 1.5s infinite;
+}
+
+/* SVG Mindmap Connections Line Canvas overlay */
+.mindmap-connections-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.mindmap-connections-layer path {
+    stroke-dasharray: 8, 4;
+    animation: dashWalk 30s linear infinite;
+    transition: stroke 0.3s, stroke-width 0.3s, filter 0.3s;
+}
+
+@keyframes dashWalk {
+    to { stroke-dashoffset: -1000; }
+}
+
+/* Mindmap Nodes wrapper layout */
+.mindmap-board-wrapper {
+    position: absolute;
+    inset: 0;
+    padding: 20px;
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* Mindmap chalk nodes */
+.mindmap-node {
+    position: absolute;
+    background-color: rgba(18, 34, 27, 0.9); /* Translucent chalkboard green */
+    border-radius: var(--radius-md);
+    padding: 14px 18px;
+    max-width: 250px;
+    text-align: center;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    font-family: 'Short Stack', 'Comic Neue', sans-serif;
+    color: #f3f4f6;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: default;
+    user-select: none;
+}
+
+.mindmap-node .node-title {
+    font-family: 'Architects Daughter', cursive;
+    line-height: 1.3;
+    margin-bottom: 4px;
+}
+
+.mindmap-node .node-desc {
+    font-size: 11px;
+    color: rgba(255,255,255,0.7);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.node-badge {
+    display: inline-block;
+    font-size: 8px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+}
+
+/* Node Positioning Coordinates (designed for wide projection board) */
+.central-node {
+    position: relative;
+    max-width: 220px;
+    z-index: 4;
+    border: 2px dashed rgba(245, 158, 11, 0.5); /* Orange dashed chalk line */
+    background-color: rgba(24, 43, 35, 0.95);
+    padding: 20px;
+}
+
+.central-node .node-badge {
+    background-color: rgba(245, 158, 11, 0.15);
+    color: var(--accent-gold);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.central-node .node-title {
+    font-size: 16px;
+    color: var(--accent-gold);
+    font-weight: 700;
+}
+
+/* Branch positions */
+#node-b1 {
+    top: 25px;
+    left: 25px;
+    border: 2px dashed rgba(59, 130, 246, 0.5); /* Blue chalk */
+}
+.badge-b1 {
+    background-color: rgba(59, 130, 246, 0.15);
+    color: #60a5fa;
+    border: 1px solid rgba(59, 130, 246, 0.3);
+}
+#node-b1 h3 { color: #60a5fa; font-size: 14px; }
+
+#node-b2 {
+    top: 25px;
+    right: 25px;
+    border: 2px dashed rgba(16, 185, 129, 0.5); /* Green chalk */
+}
+.badge-b2 {
+    background-color: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+#node-b2 h3 { color: #34d399; font-size: 14px; }
+
+#node-b3 {
+    bottom: 75px;
+    left: 25px;
+    border: 2px dashed rgba(168, 85, 247, 0.5); /* Purple chalk */
+}
+.badge-b3 {
+    background-color: rgba(168, 85, 247, 0.15);
+    color: #c084fc;
+    border: 1px solid rgba(168, 85, 247, 0.3);
+}
+#node-b3 h3 { color: #c084fc; font-size: 14px; }
+
+#node-b4 {
+    bottom: 75px;
+    right: 25px;
+    border: 2px dashed rgba(236, 72, 153, 0.5); /* Pink chalk */
+}
+.badge-b4 {
+    background-color: rgba(236, 72, 153, 0.15);
+    color: #f472b6;
+    border: 1px solid rgba(236, 72, 153, 0.3);
+}
+#node-b4 h3 { color: #f472b6; font-size: 14px; }
+
+/* Active glow highlight state for explaining nodes */
+.mindmap-node.active-highlight {
+    transform: scale(1.05);
+    background-color: rgba(27, 49, 39, 0.98);
+}
+
+.central-node.active-highlight {
+    border-style: solid;
+    box-shadow: 0 0 25px rgba(245, 158, 11, 0.4);
+}
+#node-b1.active-highlight {
+    border-style: solid;
+    box-shadow: 0 0 25px rgba(59, 130, 246, 0.4);
+}
+#node-b2.active-highlight {
+    border-style: solid;
+    box-shadow: 0 0 25px rgba(16, 185, 129, 0.4);
+}
+#node-b3.active-highlight {
+    border-style: solid;
+    box-shadow: 0 0 25px rgba(168, 85, 247, 0.4);
+}
+#node-b4.active-highlight {
+    border-style: solid;
+    box-shadow: 0 0 25px rgba(236, 72, 153, 0.4);
+}
+
+/* Chalkboard footer button action */
+.chalkboard-footer-controls {
+    position: absolute;
+    bottom: 15px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+}
+
+.classroom-action-btn {
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px dashed rgba(255,255,255,0.4);
+    color: #f3f4f6;
+    font-family: 'Short Stack', sans-serif;
+    padding: 8px 20px;
+    font-size: 13px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s;
+}
+
+.classroom-action-btn:hover {
+    background-color: rgba(255,255,255,0.12);
+    border-style: solid;
+    box-shadow: 0 0 15px rgba(255,255,255,0.25);
+    transform: scale(1.05);
+}
+
+/* POP QUIZ PANEL OVERLAY (slides down from top of board) */
+.quiz-overlay-panel {
+    position: absolute;
+    inset: 0;
+    background-color: #12221b; /* match chalkboard green */
+    z-index: 8;
+    padding: 30px 40px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    animation: slideDownPanel 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideDownPanel {
+    from { transform: translateY(-100%); }
+    to { transform: translateY(0); }
+}
+
+.quiz-panel-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px dashed rgba(255,255,255,0.2);
+    padding-bottom: 10px;
+}
+
+.quiz-header-icon {
+    font-size: 24px;
+    color: var(--accent-gold);
+}
+
+.quiz-panel-header h2 {
+    font-family: 'Architects Daughter', cursive;
+    color: var(--accent-gold);
+    font-size: 22px;
+}
+
+.quiz-close-btn {
+    background: none;
+    border: 1px solid rgba(255,255,255,0.2);
+    color: rgba(255,255,255,0.6);
+    font-size: 16px;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    transition: all 0.2s;
+}
+
+.quiz-close-btn:hover {
+    color: white;
+    border-color: white;
+    background-color: rgba(255,255,255,0.05);
+}
+
+.quiz-question-text {
+    font-size: 17px;
+    line-height: 1.5;
+    color: #e5e7eb;
+}
+
+/* Statements inside quiz box */
+.quiz-statements-box {
+    background-color: rgba(255,255,255,0.02);
+    border-left: 3px solid rgba(255,255,255,0.3);
+    padding: 10px 16px;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    font-size: 13px;
+    color: #d1d5db;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.quiz-options-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin-top: 10px;
+}
+
+/* Explanation Box in Quiz Panel */
+.quiz-explanation-box {
+    background-color: rgba(30, 41, 59, 0.4);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    margin-top: 10px;
+    animation: fadeIn 0.3s;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.quiz-explanation-box .explanation-title {
+    font-size: 14px;
+    color: var(--accent-blue);
+    font-weight: 700;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.quiz-explanation-box p {
+    font-size: 13px;
+    line-height: 1.55;
+    color: #d1d5db;
+}
+
+/* Chalk Blackboard card for student study notes */
+.student-notes-card {
+    background-color: rgba(15, 23, 42, 0.6);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 20px;
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    backdrop-filter: blur(8px);
+}
+
+.notes-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--accent-gold);
+}
+
+.notes-icon {
+    font-size: 16px;
+}
+
+.notes-header h3 {
+    font-size: 15px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+#student-notes-textarea {
+    width: 100%;
+    height: 100px;
+    background-color: #111b2d;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    color: #e5e7eb;
+    padding: 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    outline: none;
+    resize: none;
+    transition: all 0.2s;
+}
+
+#student-notes-textarea:focus {
+    border-color: var(--accent-gold);
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.15);
+    background-color: #0d1524;
+}
+
+/* Floating Audio Visualizer Overlay on Blackboard bottom */
+.visualizer-container {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 50px;
+    z-index: 3;
+    pointer-events: none;
+}
+
+#soundwave-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* Controls Playback progress bar */
+.player-controls-panel {
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 5;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+}
+
+/* Playback Progress Slider */
+.progress-bar-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.time-stamp {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    width: 40px;
+}
+
+#current-speech-time {
+    text-align: right;
+}
+
+.progress-slider-container {
+    flex: 1;
+    height: 6px;
+    background-color: var(--border-color);
+    border-radius: var(--radius-full);
+    position: relative;
+    cursor: pointer;
+}
+
+.progress-slider-fill {
+    height: 100%;
+    background-color: var(--accent-blue);
+    border-radius: var(--radius-full);
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+.progress-slider-handle {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background-color: white;
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 8px rgba(0,0,0,0.5);
+    transition: transform 0.1s;
+}
+
+.progress-slider-container:hover .progress-slider-handle {
+    transform: translate(-50%, -50%) scale(1.2);
+}
+
+/* Controls Dashboard Buttons */
+.controls-dashboard {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.controls-left, .controls-center, .controls-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.controls-left {
+    min-width: 250px;
+}
+
+.controls-right {
+    min-width: 250px;
+    justify-content: flex-end;
+}
+
+/* Dropdown control */
+.dropdown-control {
+    display: flex;
+    align-items: center;
+    background-color: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    gap: 8px;
+}
+
+.dropdown-control label {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.dropdown-control select {
+    background: none;
+    border: none;
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+    max-width: 140px;
+}
+
+.dropdown-control select option {
+    background-color: var(--bg-secondary);
+    color: var(--text-main);
+}
+
+/* Playback Buttons */
+.player-btn {
+    background: none;
+    border: none;
+    color: var(--text-main);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-icon {
+    font-size: 16px;
+    color: var(--text-muted);
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+}
+
+.btn-icon:hover {
+    color: var(--text-main);
+    background-color: var(--bg-tertiary);
+    border-color: var(--border-color);
+}
+
+.btn-sec {
+    font-size: 18px;
+    background-color: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+}
+
+.btn-sec:hover {
+    background-color: var(--border-color);
+    transform: scale(1.05);
+}
+
+.btn-main {
+    font-size: 22px;
+    background-color: var(--accent-blue);
+    color: white;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    box-shadow: 0 4px 15px var(--accent-blue-glow);
+}
+
+.btn-main:hover {
+    background-color: var(--accent-blue-hover);
+    transform: scale(1.08);
+    box-shadow: 0 4px 20px rgba(59, 130, 246, 0.4);
+}
+
+/* Volume Control */
+.volume-control-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#volume-slider {
+    width: 80px;
+    height: 4px;
+    background: var(--border-color);
+    border-radius: var(--radius-full);
+    outline: none;
+    -webkit-appearance: none;
+}
+
+#volume-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--text-main);
+    cursor: pointer;
+}
+
+/* Toggle Switch Control */
+.toggle-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.toggle-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+/* The switch - the box around the slider */
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 32px;
+    height: 18px;
+}
+
+/* Hide default HTML checkbox */
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+/* The slider */
+.slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    transition: .3s;
+}
+
+.slider:before {
+    position: absolute;
+    content: "";
+    height: 10px;
+    width: 10px;
+    left: 3px;
+    bottom: 3px;
+    background-color: var(--text-muted);
+    transition: .3s;
+}
+
+input:checked + .slider {
+    background-color: var(--accent-blue);
+    border-color: var(--accent-blue);
+}
+
+input:checked + .slider:before {
+    transform: translateX(14px);
+    background-color: white;
+}
+
+/* Rounded sliders */
+.slider.round {
+    border-radius: 34px;
+}
+
+.slider.round:before {
+    border-radius: 50%;
+}
+
+.bookmark-btn.active {
+    color: var(--accent-gold);
+    background-color: rgba(245, 158, 11, 0.15);
+    border-color: rgba(245, 158, 11, 0.4);
+}
+
+/* Responsive adjustments */
+@media (max-width: 1024px) {
+    .app-main {
+        flex-direction: column-reverse;
+        overflow-y: auto;
+    }
+    
+    .sidebar-aside {
+        width: 100%;
+        height: 350px;
+    }
+    
+    .player-section {
+        height: 600px;
+    }
+    
+    .classroom-stage {
+        flex-direction: column;
+    }
+    
+    .classroom-teacher-podium {
+        width: 100%;
+        flex-direction: row;
+        justify-content: center;
+    }
+    
+    .podium-teacher-bubble::after {
+        display: none;
+    }
+}
+
+
+    </script>
+    
+    <script type="text/plain" id="js-template">
+    // State variables
+let mindmaps = [];
+let currentIndex = 0;
+let userAnswers = {}; // { questionIndex: selectedOptionIndex }
+let bookmarks = new Set();
+let visited = new Set();
+let isPlaying = false;
+let isAutoplay = true;
+let speed = 1.0;
+let currentVoiceName = "";
+let elapsedTime = 0;
+let timerInterval = null;
+
+// Speech Synthesis State
+let synth = window.speechSynthesis;
+let utterance = null;
+let speechQueue = [];
+let currentQueueIndex = 0;
+
+// UI Elements
+const questionListUl = document.getElementById("question-list-ul");
+const searchInput = document.getElementById("search-input");
+const filterButtons = document.querySelectorAll(".filter-btn");
+
+// Classroom / Teacher Elements
+const teacherAvatar = document.getElementById("teacher-avatar");
+const teacherBubble = document.getElementById("teacher-bubble");
+
+// Mindmap Elements
+const mindmapBoard = document.getElementById("mindmap-board");
+const mindmapSvg = document.getElementById("mindmap-svg");
+const mindmapCoreTitle = document.getElementById("mindmap-core-title");
+const nodeCentral = document.getElementById("node-central");
+
+const nodeB1 = document.getElementById("node-b1");
+const nodeB1Title = document.getElementById("node-b1-title");
+const nodeB1Desc = document.getElementById("node-b1-desc");
+
+const nodeB2 = document.getElementById("node-b2");
+const nodeB2Title = document.getElementById("node-b2-title");
+const nodeB2Desc = document.getElementById("node-b2-desc");
+
+const nodeB3 = document.getElementById("node-b3");
+const nodeB3Title = document.getElementById("node-b3-title");
+const nodeB3Desc = document.getElementById("node-b3-desc");
+
+const nodeB4 = document.getElementById("node-b4");
+const nodeB4Title = document.getElementById("node-b4-title");
+const nodeB4Desc = document.getElementById("node-b4-desc");
+
+const popQuizBtn = document.getElementById("pop-quiz-btn");
+
+// Quiz Overlay Elements
+const quizOverlay = document.getElementById("quiz-overlay");
+const quizCloseBtn = document.getElementById("quiz-close-btn");
+const quizQuestionText = document.getElementById("quiz-question-text");
+const quizStatements = document.getElementById("quiz-statements");
+const quizOptionsGrid = document.getElementById("quiz-options-grid");
+const quizExplanationBox = document.getElementById("quiz-explanation-box");
+const quizExplanationText = document.getElementById("quiz-explanation-text");
+
+// Notes Elements
+const studentNotesCard = document.getElementById("student-notes-card");
+const studentNotesTextarea = document.getElementById("student-notes-textarea");
+
+// Soundwave Visualizer Canvas
+const canvas = document.getElementById("soundwave-canvas");
+const ctx = canvas ? canvas.getContext("2d") : null;
+let visualizerAnimation = null;
+let wavePhase = 0;
+
+// Confetti Canvas
+const confettiCanvas = document.getElementById("confetti-canvas");
+const confettiCtx = confettiCanvas.getContext("2d");
+let confettiParticles = [];
+let confettiAnimation = null;
+
+// Player Controls
+const playBtn = document.getElementById("play-btn");
+const prevBtn = document.getElementById("prev-btn");
+const nextBtn = document.getElementById("next-btn");
+const muteBtn = document.getElementById("mute-btn");
+const volumeSlider = document.getElementById("volume-slider");
+const speedSelect = document.getElementById("speed-select");
+const voiceSelect = document.getElementById("voice-select");
+const autoplayToggle = document.getElementById("autoplay-toggle");
+const bookmarkToggleBtn = document.getElementById("bookmark-toggle-btn");
+
+const progressSliderTrack = document.getElementById("progress-slider-track");
+const progressSliderFill = document.getElementById("progress-slider-fill");
+const progressSliderHandle = document.getElementById("progress-slider-handle");
+const currentSpeechTime = document.getElementById("current-speech-time");
+const totalSpeechTime = document.getElementById("total-speech-time");
+
+const headerProgressText = document.getElementById("header-progress-text");
+const headerProgressBar = document.getElementById("header-progress-bar");
+const headerScoreText = document.getElementById("header-score-text");
+const headerTimerText = document.getElementById("header-timer-text");
+
+// Web Audio API Synthesizer Context
+let audioCtx = null;
+
+function initAudio() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+}
+
+function playAudioBeep(type) {
+    try {
+        initAudio();
+        if (!audioCtx) return;
+        
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        
+        const now = audioCtx.currentTime;
+        
+        if (type === "correct") {
+            // High double bell chime
+            osc.frequency.setValueAtTime(523.25, now); // C5
+            gain.gain.setValueAtTime(0.12, now);
+            osc.start(now);
+            osc.stop(now + 0.1);
+            
+            const osc2 = audioCtx.createOscillator();
+            const gain2 = audioCtx.createGain();
+            osc2.connect(gain2);
+            gain2.connect(audioCtx.destination);
+            osc2.frequency.setValueAtTime(659.25, now + 0.12); // E5
+            gain2.gain.setValueAtTime(0.12, now + 0.12);
+            osc2.start(now + 0.12);
+            osc2.stop(now + 0.35);
+        } else if (type === "incorrect") {
+            // Low sad sliding buzz
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(130, now + 0.35);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.linearRampToValueAtTime(0.001, now + 0.35);
+            osc.start(now);
+            osc.stop(now + 0.35);
+        } else if (type === "click") {
+            // Mechanical soft click
+            osc.frequency.setValueAtTime(1000, now);
+            gain.gain.setValueAtTime(0.03, now);
+            gain.gain.linearRampToValueAtTime(0.001, now + 0.05);
+            osc.start(now);
+            osc.stop(now + 0.05);
+        } else if (type === "hint" || type === "transition") {
+            // Sparkly arpeggio
+            const freqs = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+            freqs.forEach((freq, idx) => {
+                const oscH = audioCtx.createOscillator();
+                const gainH = audioCtx.createGain();
+                oscH.connect(gainH);
+                gainH.connect(audioCtx.destination);
+                oscH.frequency.setValueAtTime(freq, now + idx * 0.08);
+                gainH.gain.setValueAtTime(0.08, now + idx * 0.08);
+                gainH.gain.linearRampToValueAtTime(0.001, now + idx * 0.08 + 0.15);
+                oscH.start(now + idx * 0.08);
+                oscH.stop(now + idx * 0.08 + 0.15);
+            });
+        }
+    } catch (err) {
+        console.warn("AudioContext standard interaction blocked.", err);
+    }
+}
+
+// Confetti Particle System
+function resizeConfettiCanvas() {
+    confettiCanvas.width = confettiCanvas.parentElement.clientWidth;
+    confettiCanvas.height = confettiCanvas.parentElement.clientHeight;
+}
+
+function launchConfetti() {
+    resizeConfettiCanvas();
+    confettiParticles = [];
+    const colors = ["#3b82f6", "#10b981", "#ef4444", "#f59e0b", "#a855f7", "#ec4899"];
+    
+    for (let i = 0; i < 80; i++) {
+        confettiParticles.push({
+            x: confettiCanvas.width / 2 + (Math.random() - 0.5) * 60,
+            y: confettiCanvas.height - 30,
+            vx: (Math.random() - 0.5) * 10,
+            vy: -Math.random() * 14 - 6,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            radius: Math.random() * 4 + 3,
+            rotation: Math.random() * 360,
+            rotationSpeed: (Math.random() - 0.5) * 12,
+            opacity: 1
+        });
+    }
+    
+    if (confettiAnimation) cancelAnimationFrame(confettiAnimation);
+    animateConfetti();
+}
+
+function animateConfetti() {
+    confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    let activeParticles = false;
+    
+    confettiParticles.forEach(p => {
+        if (p.opacity <= 0) return;
+        
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.28; // gravity
+        p.vx *= 0.97; // air friction
+        p.rotation += p.rotationSpeed;
+        
+        if (p.y > confettiCanvas.height) {
+            p.opacity -= 0.04;
+        }
+        
+        if (p.opacity > 0) {
+            activeParticles = true;
+            confettiCtx.save();
+            confettiCtx.translate(p.x, p.y);
+            confettiCtx.rotate((p.rotation * Math.PI) / 180);
+            confettiCtx.fillStyle = p.color;
+            confettiCtx.globalAlpha = p.opacity;
+            confettiCtx.fillRect(-p.radius, -p.radius, p.radius * 2, p.radius * 2);
+            confettiCtx.restore();
+        }
+    });
+    
+    if (activeParticles) {
+        confettiAnimation = requestAnimationFrame(animateConfetti);
+    }
+}
+
+// App Initialization
+async function init() {
+    if (!window.mindmapData) {
+        questionListUl.innerHTML = `<li class="loading-item text-accent" style="color:var(--accent-red)">Error: window.mindmapData not found! Make sure questions_mindmap.js is loaded first.</li>`;
+        return;
+    }
+    
+    mindmaps = window.mindmapData;
+    
+    loadStateCache();
+    renderSyllabusList();
+    loadVoices();
+    if (synth.onvoiceschanged !== undefined) {
+        synth.onvoiceschanged = loadVoices;
+    }
+    
+    // Select first lecture
+    selectLecture(0);
+    
+    // Start canvas animations & clock timer
+    startTimer();
+    setupSoundwaveCanvas();
+    animateSoundwave();
+    
+    // SVG Connection lines resize hook
+    window.addEventListener("resize", drawMindmapConnections);
+
+    bindEvents();
+}
+
+// Load voices dropdown list
+function loadVoices() {
+    if (!synth) return;
+    const voices = synth.getVoices();
+    voiceSelect.innerHTML = "";
+    
+    const englishVoices = voices.filter(v => v.lang.includes("en-") || v.lang.includes("en_"));
+    
+    if (englishVoices.length === 0) {
+        voiceSelect.innerHTML = `<option value="">System Default</option>`;
+        return;
+    }
+    
+    englishVoices.forEach(voice => {
+        const option = document.createElement("option");
+        option.value = voice.name;
+        option.textContent = `${voice.name} (${voice.lang.split('-')[1] || voice.lang})`;
+        if (voice.name.includes("Google") || voice.name.includes("Natural") || voice.name.includes("David") || voice.name.includes("Zira")) {
+            option.selected = true;
+            currentVoiceName = voice.name;
+        }
+        voiceSelect.appendChild(option);
+    });
+
+    if (!currentVoiceName && englishVoices.length > 0) {
+        currentVoiceName = englishVoices[0].name;
+    }
+}
+
+// Storage local caching
+function loadStateCache() {
+    try {
+        const savedBookmarks = localStorage.getItem("gs_4411_bookmarks");
+        if (savedBookmarks) bookmarks = new Set(JSON.parse(savedBookmarks));
+    } catch (e) {
+        console.warn("localStorage bookmarks block bypassed.", e);
+    }
+    
+    try {
+        const savedAnswers = localStorage.getItem("gs_4411_answers");
+        if (savedAnswers) userAnswers = JSON.parse(savedAnswers);
+    } catch (e) {
+        console.warn("localStorage answers block bypassed.", e);
+    }
+    
+    try {
+        const savedVisited = localStorage.getItem("gs_4411_visited");
+        if (savedVisited) visited = new Set(JSON.parse(savedVisited));
+    } catch (e) {
+        console.warn("localStorage visited block bypassed.", e);
+    }
+}
+
+function saveState() {
+    try {
+        localStorage.setItem("gs_4411_bookmarks", JSON.stringify(Array.from(bookmarks)));
+        localStorage.setItem("gs_4411_answers", JSON.stringify(userAnswers));
+        localStorage.setItem("gs_4411_visited", JSON.stringify(Array.from(visited)));
+    } catch (e) {
+        console.warn("localStorage write block bypassed.", e);
+    }
+}
+
+// Class timer ticking
+function startTimer() {
+    elapsedTime = 0;
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+        elapsedTime++;
+        const hrs = String(Math.floor(elapsedTime / 3600)).padStart(2, '0');
+        const mins = String(Math.floor((elapsedTime % 3600) / 60)).padStart(2, '0');
+        const secs = String(elapsedTime % 60).padStart(2, '0');
+        headerTimerText.textContent = `${hrs}:${mins}:${secs}`;
+    }, 1000);
+}
+
+// Visualizer Canvas drawing loops
+function setupSoundwaveCanvas() {
+    if (!canvas || !ctx) return;
+    const resizeCanvas = () => {
+        canvas.width = canvas.parentElement.clientWidth * window.devicePixelRatio;
+        canvas.height = canvas.parentElement.clientHeight * window.devicePixelRatio;
+        ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+    };
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+}
+
+function animateSoundwave() {
+    if (!canvas || !ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    const width = canvas.width / window.devicePixelRatio;
+    const height = canvas.height / window.devicePixelRatio;
+    
+    let amplitude = 2; // baseline vibration
+    if (isPlaying && synth.speaking) {
+        amplitude = 10 + Math.sin(wavePhase * 4.5) * 5;
+    }
+    
+    ctx.beginPath();
+    ctx.lineWidth = 2.5;
+    
+    const gradient = ctx.createLinearGradient(0, 0, width, 0);
+    gradient.addColorStop(0, "rgba(16, 185, 129, 0.05)");
+    gradient.addColorStop(0.5, isPlaying ? "rgba(16, 185, 129, 0.85)" : "rgba(255, 255, 255, 0.15)");
+    gradient.addColorStop(1, "rgba(16, 185, 129, 0.05)");
+    ctx.strokeStyle = gradient;
+    
+    for (let x = 0; x < width; x++) {
+        const y = (height / 2) + 
+                  Math.sin(x * 0.018 + wavePhase) * amplitude + 
+                  Math.sin(x * 0.04 + wavePhase * 1.3) * (amplitude * 0.35);
+        if (x === 0) {
+            ctx.moveTo(x, y);
+        } else {
+            ctx.lineTo(x, y);
+        }
+    }
+    ctx.stroke();
+    
+    wavePhase += isPlaying && synth.speaking ? 0.08 : 0.025;
+    visualizerAnimation = requestAnimationFrame(animateSoundwave);
+}
+
+// Draw Curved Bezier line paths in SVG layer between center and branches
+function drawMindmapConnections() {
+    const surfaceRect = document.getElementById("video-canvas").getBoundingClientRect();
+    
+    // Clear old lines
+    mindmapSvg.innerHTML = "";
+    
+    const nodes = [
+        { el: nodeB1, color: "#3b82f6" },
+        { el: nodeB2, color: "#10b981" },
+        { el: nodeB3, color: "#a855f7" },
+        { el: nodeB4, color: "#ec4899" }
+    ];
+    
+    const centralRect = nodeCentral.getBoundingClientRect();
+    const cX = (centralRect.left + centralRect.width / 2) - surfaceRect.left;
+    const cY = (centralRect.top + centralRect.height / 2) - surfaceRect.top;
+    
+    nodes.forEach(node => {
+        if (node.el.style.display === "none") return;
+        
+        const branchRect = node.el.getBoundingClientRect();
+        const bX = (branchRect.left + branchRect.width / 2) - surfaceRect.left;
+        const bY = (branchRect.top + branchRect.height / 2) - surfaceRect.top;
+        
+        // Draw bezier curve connection
+        // We use control point that is shifted horizontally to make an S-curve
+        const ctrlX = cX + (bX - cX) * 0.5;
+        const ctrlY = cY + (bY - cY) * 0.2; // slight vertical curve bias
+        
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        const d = `M ${cX} ${cY} Q ${ctrlX} ${ctrlY} ${bX} ${bY}`;
+        
+        path.setAttribute("d", d);
+        path.setAttribute("stroke", node.color);
+        path.setAttribute("stroke-width", "2.5");
+        path.setAttribute("fill", "none");
+        path.setAttribute("filter", `drop-shadow(0 0 4px ${node.color}40)`);
+        
+        // Save target element on path so we can highlight it in sync
+        path.setAttribute("id", `path-${node.el.id}`);
+        
+        mindmapSvg.appendChild(path);
+    });
+}
+
+// Render syllabus sidebar
+function renderSyllabusList(filter = "all", searchVal = "") {
+    questionListUl.innerHTML = "";
+    const cleanSearch = searchVal.trim().toLowerCase();
+    
+    mindmaps.forEach((m, idx) => {
+        const isBookmarked = bookmarks.has(idx);
+        const hasQuizSolved = idx in userAnswers;
+        const isQuizCorrect = hasQuizSolved && userAnswers[idx] === m.correct_index;
+        
+        if (filter === "unvisited" && visited.has(idx)) return;
+        if (filter === "incorrect" && (!hasQuizSolved || isQuizCorrect)) return;
+        if (filter === "bookmarked" && !isBookmarked) return;
+        
+        if (cleanSearch) {
+            const matchesId = m.id.toLowerCase().includes(cleanSearch);
+            const matchesTitle = m.title.toLowerCase().includes(cleanSearch);
+            const matchesCentral = m.central.toLowerCase().includes(cleanSearch);
+            const matchesExp = m.raw_explanation.toLowerCase().includes(cleanSearch);
+            if (!matchesId && !matchesTitle && !matchesCentral && !matchesExp) return;
+        }
+
+        let statusIcon = '<i class="fa-regular fa-circle question-status-icon status-unvisited"></i>';
+        if (hasQuizSolved) {
+            statusIcon = isQuizCorrect 
+                ? '<i class="fa-solid fa-circle-check question-status-icon status-correct"></i>'
+                : '<i class="fa-solid fa-circle-xmark question-status-icon status-incorrect"></i>';
+        }
+
+        const li = document.createElement("li");
+        li.className = `question-item ${idx === currentIndex ? 'active' : ''}`;
+        li.setAttribute("data-index", idx);
+        li.innerHTML = `
+            ${statusIcon}
+            <div class="question-info">
+                <div class="question-meta">
+                    <span class="question-id-badge">${m.id}</span>
+                    <span>${m.category}</span>
+                    ${isBookmarked ? '<i class="fa-solid fa-bookmark question-bookmark-icon"></i>' : ''}
+                </div>
+                <div class="question-title-text">${m.title}</div>
+            </div>
+        `;
+        
+        li.addEventListener("click", () => {
+            selectLecture(idx);
+        });
+        questionListUl.appendChild(li);
+    });
+
+    if (questionListUl.children.length === 0) {
+        questionListUl.innerHTML = `<li class="loading-item">No topics match filters.</li>`;
+    }
+}
+
+// Select a Syllabus Topic / Lecture
+function selectLecture(idx) {
+    if (idx < 0 || idx >= mindmaps.length) return;
+    
+    stopSpeech();
+    closeQuizOverlay();
+    
+    currentIndex = idx;
+    visited.add(idx);
+    saveState();
+    
+    // Update sidebar selections
+    document.querySelectorAll(".question-item").forEach(item => {
+        item.classList.remove("active");
+        if (parseInt(item.getAttribute("data-index")) === idx) {
+            item.classList.add("active");
+        }
+    });
+
+    const m = mindmaps[currentIndex];
+    
+    // Load Core Mindmap Data
+    mindmapCoreTitle.textContent = m.title;
+    
+    // Populate branch nodes dynamically
+    const branches = m.branches;
+    const nodes = [
+        { el: nodeB1, title: nodeB1Title, desc: nodeB1Desc },
+        { el: nodeB2, title: nodeB2Title, desc: nodeB2Desc },
+        { el: nodeB3, title: nodeB3Title, desc: nodeB3Desc },
+        { el: nodeB4, title: nodeB4Title, desc: nodeB4Desc }
+    ];
+    
+    nodes.forEach((n, bIdx) => {
+        if (bIdx < branches.length) {
+            n.el.style.display = "block";
+            n.title.textContent = branches[bIdx].title;
+            n.desc.textContent = branches[bIdx].text; // short summary on board
+        } else {
+            n.el.style.display = "none";
+        }
+    });
+
+    // Setup notes pad
+    studentNotesCard.style.display = "flex";
+    const savedNote = localStorage.getItem("gs_notes_" + currentIndex);
+    studentNotesTextarea.value = savedNote || "";
+
+    // Show Pop Quiz button
+    popQuizBtn.style.display = "flex";
+    
+    // Update Bookmark state in controls
+    if (bookmarks.has(currentIndex)) {
+        bookmarkToggleBtn.classList.add("active");
+        bookmarkToggleBtn.querySelector("i").className = "fa-solid fa-bookmark";
+    } else {
+        bookmarkToggleBtn.classList.remove("active");
+        bookmarkToggleBtn.querySelector("i").className = "fa-regular fa-bookmark";
+    }
+
+    // Classroom Teacher welcome greeting
+    setTeacherState("thinking", `Hello class! Let's study the mindmap for ${m.title}. The central node on the chalkboard represents ${m.central}. Let's break it down!`);
+
+    // Force redrawing connections lines after DOM reflow
+    setTimeout(drawMindmapConnections, 100);
+
+    // Refresh Sidebar lists
+    renderSyllabusList(
+        document.querySelector(".filter-btn.active").getAttribute("data-filter"),
+        searchInput.value
+    );
+
+    updateDashboardStats();
+    buildLectureSpeechQueue();
+    updateProgressBar();
+}
+
+// Update Top Dashboard stats
+function updateDashboardStats() {
+    const total = mindmaps.length;
+    const visitedCount = visited.size;
+    const answeredCount = Object.keys(userAnswers).length;
+    
+    const progressPercent = Math.round((visitedCount / total) * 100);
+    headerProgressBar.style.width = `${progressPercent}%`;
+    headerProgressText.textContent = `${visitedCount} / ${total} Topics`;
+
+    if (answeredCount > 0) {
+        const correctCount = Object.keys(userAnswers).reduce((acc, idx) => {
+            return acc + (userAnswers[idx] === mindmaps[idx].correct_index ? 1 : 0);
+        }, 0);
+        const accuracy = Math.round((correctCount / answeredCount) * 100);
+        headerScoreText.textContent = `${accuracy}%`;
+        
+        // Badges
+        const statLabel = document.querySelector("#stat-score .stat-label");
+        if (correctCount >= 20) {
+            statLabel.textContent = "Title: Scholar 🎓";
+        } else if (correctCount >= 10) {
+            statLabel.textContent = "Title: Smart Learner 💡";
+        } else {
+            statLabel.textContent = "Title: Beginner 🔰";
+        }
+    } else {
+        headerScoreText.textContent = "0%";
+    }
+}
+
+// Set Teacher State Avatar Face & speech
+function setTeacherState(state, text) {
+    const avatars = {
+        thinking: "🧐",
+        reading: "📖",
+        correct: "🎉",
+        incorrect: "😅",
+        hint: "💡",
+        explaining: "👨‍🏫"
+    };
+    teacherAvatar.textContent = avatars[state] || "👨‍🏫";
+    teacherBubble.textContent = text;
+}
+
+// Build standard lecture narration queue synced to nodes
+function buildLectureSpeechQueue() {
+    const m = mindmaps[currentIndex];
+    speechQueue = [];
+    
+    // Segment 0: Central Node Introduction
+    speechQueue.push({
+        text: `Today we are studying the mindmap on the board for ${m.title}. Our central concept is ${m.central}. Let's break it down logically.`,
+        category: "central",
+        nodeId: "node-central",
+        state: "thinking"
+    });
+    
+    // Segments 1-4: Branches broken down sentence-by-sentence to prevent TTS freezing
+    const nodeIds = ["node-b1", "node-b2", "node-b3", "node-b4"];
+    m.branches.forEach((b, idx) => {
+        // Add branch introduction
+        speechQueue.push({
+            text: `Let's look at the next branch: ${b.label}. ${b.text}`,
+            category: "branch",
+            nodeId: nodeIds[idx],
+            state: "explaining"
+        });
+        
+        // Partition detailed text into sentence-by-sentence segments
+        // Splits on period followed by space and uppercase letter/quote
+        const sentences = b.detail.split(/\. (?=[A-Z0-9\"\'“\u201c\u201d])/);
+        sentences.forEach(sentence => {
+            let cleanSentence = sentence.trim();
+            if (cleanSentence.length > 2) {
+                if (!/[.!?]$/.test(cleanSentence)) {
+                    cleanSentence += ".";
+                }
+                speechQueue.push({
+                    text: cleanSentence,
+                    category: "branch",
+                    nodeId: nodeIds[idx],
+                    state: "explaining"
+                });
+            }
+        });
+    });
+    
+    // Segment 5: Outro
+    speechQueue.push({
+        text: `That completes our mindmap explanation for ${m.central}. Click the Pop Quiz button at the bottom of the board to test your memory, or type notes below to remember what you've learned!`,
+        category: "central",
+        nodeId: "node-central",
+        state: "thinking"
+    });
+    
+    currentQueueIndex = 0;
+}
+
+// Play lecture audio queue
+function playSpeechQueue() {
+    if (currentQueueIndex >= speechQueue.length) {
+        isPlaying = false;
+        updatePlayButtonState();
+        setTeacherState("thinking", "Lecture complete! Feel free to write notes in your booklet or start the Pop Quiz.");
+        
+        if (isAutoplay && currentIndex < mindmaps.length - 1) {
+            setTimeout(() => {
+                selectLecture(currentIndex + 1);
+                togglePlay();
+            }, 1800);
+        }
+        return;
+    }
+
+    const item = speechQueue[currentQueueIndex];
+    utterance = new SpeechSynthesisUtterance(item.text);
+    
+    if (currentVoiceName) {
+        const voice = synth.getVoices().find(v => v.name === currentVoiceName);
+        if (voice) utterance.voice = voice;
+    }
+    
+    utterance.rate = speed;
+    utterance.volume = parseFloat(volumeSlider.value);
+    
+    // Visual Node Highlight trigger
+    highlightActiveNode(item.nodeId);
+
+    utterance.onstart = () => {
+        isPlaying = true;
+        updatePlayButtonState();
+        setTeacherState(item.state || "thinking", item.text);
+    };
+
+    utterance.onend = () => {
+        dehighlightActiveNode(item.nodeId);
+        currentQueueIndex++;
+        playSpeechQueue();
+    };
+
+    utterance.onerror = (e) => {
+        console.error("SpeechSynthesis error:", e);
+        isPlaying = false;
+        updatePlayButtonState();
+    };
+
+    synth.speak(utterance);
+}
+
+// Visual highlighting for mindmap nodes
+function highlightActiveNode(nodeId) {
+    if (!nodeId) return;
+    const node = document.getElementById(nodeId);
+    if (node) {
+        node.classList.add("active-highlight");
+        // Scroll the board to keep active node visible
+        node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    
+    // Glow the connection path leading to this node
+    const path = document.getElementById(`path-${nodeId}`);
+    if (path) {
+        path.setAttribute("stroke-width", "4");
+        path.style.filter = `drop-shadow(0 0 10px ${path.getAttribute("stroke")})`;
+    }
+}
+
+function dehighlightActiveNode(nodeId) {
+    if (!nodeId) return;
+    const node = document.getElementById(nodeId);
+    if (node) node.classList.remove("active-highlight");
+    
+    const path = document.getElementById(`path-${nodeId}`);
+    if (path) {
+        path.setAttribute("stroke-width", "2.5");
+        path.style.filter = `drop-shadow(0 0 4px ${path.getAttribute("stroke")}40)`;
+    }
+}
+
+// Play/Pause toggling
+function togglePlay() {
+    if (isPlaying) {
+        synth.pause();
+        isPlaying = false;
+        updatePlayButtonState();
+    } else {
+        if (synth.paused) {
+            synth.resume();
+            isPlaying = true;
+            updatePlayButtonState();
+        } else {
+            playSpeechQueue();
+        }
+    }
+}
+
+function stopSpeech() {
+    if (synth) {
+        synth.cancel();
+    }
+    // Dehighlight all
+    dehighlightActiveNode("node-central");
+    dehighlightActiveNode("node-b1");
+    dehighlightActiveNode("node-b2");
+    dehighlightActiveNode("node-b3");
+    dehighlightActiveNode("node-b4");
+    
+    isPlaying = false;
+    updatePlayButtonState();
+}
+
+function updatePlayButtonState() {
+    if (isPlaying) {
+        playBtn.innerHTML = `<i class="fa-solid fa-pause"></i>`;
+        playBtn.title = "Pause Lecture";
+    } else {
+        playBtn.innerHTML = `<i class="fa-solid fa-play"></i>`;
+        playBtn.title = "Play Lecture";
+    }
+}
+
+// Progress slider timeline
+function updateProgressBar() {
+    const totalSegments = speechQueue.length || 1;
+    const currentSegment = currentQueueIndex;
+    const percent = Math.min((currentSegment / totalSegments) * 100, 100);
+    
+    progressSliderFill.style.width = `${percent}%`;
+    progressSliderHandle.style.left = `${percent}%`;
+
+    currentSpeechTime.textContent = `${currentQueueIndex}:00`;
+    totalSpeechTime.textContent = `${speechQueue.length}:00`;
+}
+
+// Sync progress bar
+setInterval(() => {
+    if (isPlaying && synth.speaking) {
+        updateProgressBar();
+    }
+}, 300);
+
+// POP QUIZ OVERLAY CONTROL
+function openQuizOverlay() {
+    stopSpeech();
+    playAudioBeep("transition");
+    
+    const m = mindmaps[currentIndex];
+    
+    quizQuestionText.textContent = m.question_text;
+    quizOverlay.style.display = "flex";
+    
+    // Statements block
+    // Look for statements list like "1. ... \n 2. ..." in question text
+    quizStatements.innerHTML = "";
+    quizStatements.style.display = "none";
+    
+    // Load Options Grid
+    quizOptionsGrid.innerHTML = "";
+    const optionLetters = ["A", "B", "C", "D"];
+    const hasAnswered = currentIndex in userAnswers;
+    
+    m.options.forEach((opt, oIdx) => {
+        const btn = document.createElement("button");
+        btn.className = "option-card-btn";
+        btn.setAttribute("data-option-index", oIdx);
+        
+        if (hasAnswered) {
+            btn.classList.add("disabled");
+            if (oIdx === m.correct_index) {
+                btn.classList.add("correct");
+            } else if (oIdx === userAnswers[currentIndex]) {
+                btn.classList.add("incorrect");
+            }
+        }
+        
+        btn.innerHTML = `
+            <div class="option-badge">${optionLetters[oIdx]}</div>
+            <div class="option-text">${opt}</div>
+        `;
+        
+        btn.addEventListener("click", () => {
+            handleQuizAnswerSelect(oIdx);
+        });
+        quizOptionsGrid.appendChild(btn);
+    });
+
+    // Explanation Box
+    quizExplanationText.textContent = m.raw_explanation;
+    if (hasAnswered) {
+        quizExplanationBox.style.display = "block";
+    } else {
+        quizExplanationBox.style.display = "none";
+    }
+    
+    setTeacherState("thinking", `Pop Quiz Checkpoint! Let's solve this question about ${m.central}. What is the correct option?`);
+}
+
+function closeQuizOverlay() {
+    quizOverlay.style.display = "none";
+    
+    // Rebuild speech queue for mindmap
+    buildLectureSpeechQueue();
+    setTeacherState("thinking", `Welcome back to the chalkboard! We are studying ${mindmaps[currentIndex].title}.`);
+}
+
+// User solves pop quiz MCQ option
+function handleQuizAnswerSelect(oIdx) {
+    if (currentIndex in userAnswers) return;
+    
+    userAnswers[currentIndex] = oIdx;
+    saveState();
+    
+    const m = mindmaps[currentIndex];
+    const optionLetters = ["A", "B", "C", "D"];
+    const isCorrect = oIdx === m.correct_index;
+    
+    // Apply styling
+    document.querySelectorAll("#quiz-options-grid .option-card-btn").forEach((btn, idx) => {
+        btn.classList.add("disabled");
+        if (idx === m.correct_index) {
+            btn.classList.add("correct");
+        } else if (idx === oIdx) {
+            btn.classList.add("incorrect");
+        }
+    });
+    
+    quizExplanationBox.style.display = "block";
+    
+    if (isCorrect) {
+        playAudioBeep("correct");
+        launchConfetti();
+        setTeacherState("correct", `Fantastic! Option ${optionLetters[oIdx]} is correct! Your performance is improving!`);
+    } else {
+        playAudioBeep("incorrect");
+        setTeacherState("incorrect", `Ah, not quite. The correct answer is Option ${optionLetters[m.correct_index]}. Let's read the blackboard explanation.`);
+    }
+    
+    // Speak explanation in quiz context
+    const explanationSpeech = isCorrect
+        ? `Brilliant! Option ${optionLetters[oIdx]} is correct. Here is why. ${m.raw_explanation}`
+        : `Ah, that's incorrect. The correct answer is Option ${optionLetters[m.correct_index]}. Here is the explanation. ${m.raw_explanation}`;
+        
+    utterance = new SpeechSynthesisUtterance(explanationSpeech);
+    if (currentVoiceName) {
+        const voice = synth.getVoices().find(v => v.name === currentVoiceName);
+        if (voice) utterance.voice = voice;
+    }
+    utterance.rate = speed;
+    utterance.volume = parseFloat(volumeSlider.value);
+    
+    utterance.onstart = () => { isPlaying = true; updatePlayButtonState(); };
+    utterance.onend = () => { isPlaying = false; updatePlayButtonState(); };
+    
+    synth.speak(utterance);
+    
+    // Refresh Sidebar & Stats
+    renderSyllabusList(
+        document.querySelector(".filter-btn.active").getAttribute("data-filter"),
+        searchInput.value
+    );
+    updateDashboardStats();
+}
+
+// Bind event listeners
+function bindEvents() {
+    playBtn.addEventListener("click", togglePlay);
+    
+    prevBtn.addEventListener("click", () => {
+        if (currentIndex > 0) selectLecture(currentIndex - 1);
+    });
+    
+    nextBtn.addEventListener("click", () => {
+        if (currentIndex < mindmaps.length - 1) selectLecture(currentIndex + 1);
+    });
+
+    speedSelect.addEventListener("change", (e) => {
+        speed = parseFloat(e.target.value);
+        if (isPlaying) {
+            stopSpeech();
+            playSpeechQueue();
+        }
+    });
+
+    voiceSelect.addEventListener("change", (e) => {
+        currentVoiceName = e.target.value;
+        if (isPlaying) {
+            stopSpeech();
+            playSpeechQueue();
+        }
+    });
+
+    autoplayToggle.addEventListener("change", (e) => {
+        isAutoplay = e.target.checked;
+    });
+
+    // Bookmark Topic
+    bookmarkToggleBtn.addEventListener("click", () => {
+        const isBookmarked = bookmarks.has(currentIndex);
+        if (isBookmarked) {
+            bookmarks.delete(currentIndex);
+        } else {
+            bookmarks.add(currentIndex);
+        }
+        saveState();
+        selectLecture(currentIndex);
+    });
+
+    // Auto-save notes
+    studentNotesTextarea.addEventListener("input", (e) => {
+        localStorage.setItem("gs_notes_" + currentIndex, e.target.value);
+    });
+
+    // Pop Quiz triggers
+    popQuizBtn.addEventListener("click", openQuizOverlay);
+    quizCloseBtn.addEventListener("click", closeQuizOverlay);
+
+    // Volume controllers
+    volumeSlider.addEventListener("input", (e) => {
+        const vol = parseFloat(e.target.value);
+        if (utterance) utterance.volume = vol;
+        
+        const icon = muteBtn.querySelector("i");
+        if (vol === 0) {
+            icon.className = "fa-solid fa-volume-xmark";
+        } else if (vol < 0.4) {
+            icon.className = "fa-solid fa-volume-low";
+        } else {
+            icon.className = "fa-solid fa-volume-high";
+        }
+    });
+
+    muteBtn.addEventListener("click", () => {
+        const currentVol = parseFloat(volumeSlider.value);
+        if (currentVol > 0) {
+            muteBtn.setAttribute("data-prev-vol", currentVol);
+            volumeSlider.value = 0;
+            muteBtn.querySelector("i").className = "fa-solid fa-volume-xmark";
+        } else {
+            const prevVol = parseFloat(muteBtn.getAttribute("data-prev-vol") || "0.8");
+            volumeSlider.value = prevVol;
+            muteBtn.querySelector("i").className = prevVol < 0.4 ? "fa-solid fa-volume-low" : "fa-solid fa-volume-high";
+        }
+        volumeSlider.dispatchEvent(new Event('input'));
+    });
+
+    // Search input
+    searchInput.addEventListener("input", (e) => {
+        const activeFilter = document.querySelector(".filter-btn.active").getAttribute("data-filter");
+        renderSyllabusList(activeFilter, e.target.value);
+    });
+
+    // Syllabus filters
+    filterButtons.forEach(btn => {
+        btn.addEventListener("click", (e) => {
+            filterButtons.forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            
+            const filter = btn.getAttribute("data-filter");
+            renderSyllabusList(filter, searchInput.value);
+        });
+    });
+
+    // Timeline progress click seek
+    progressSliderTrack.addEventListener("click", (e) => {
+        const rect = progressSliderTrack.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const totalWidth = rect.width;
+        const clickPercent = clickX / totalWidth;
+        
+        const targetQueueIdx = Math.floor(clickPercent * speechQueue.length);
+        if (targetQueueIdx >= 0 && targetQueueIdx < speechQueue.length) {
+            stopSpeech();
+            currentQueueIndex = targetQueueIdx;
+            playSpeechQueue();
+        }
+    });
+}
+
+// Start on DOM Load
+window.addEventListener("DOMContentLoaded", init);
+
+// Chromium SpeechSynthesis Keep-Alive Workaround
+// Periodically pauses and resumes to prevent garbage collection and freeze bugs
+if (window.keepAliveInterval) clearInterval(window.keepAliveInterval);
+window.keepAliveInterval = setInterval(() => {
+    if (isPlaying && window.speechSynthesis.speaking) {
+        window.speechSynthesis.pause();
+        window.speechSynthesis.resume();
+    }
+}, 7000);
+
+    </script>
+</body>
+</html>
